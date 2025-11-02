@@ -1,80 +1,85 @@
 import torch
+import torch.nn as nn
 
 
-class ConvolutionalReservoir(torch.nn.Module):
-    def __init__(self):
+class ConvolutionalReservoir(nn.Module):
+    def __init__(self, do_adjust: bool = True):
         super(ConvolutionalReservoir, self).__init__()
-        # Based on paper :
-        # "3 convolution layers and 1 dense layer. The filter sizes
-        # in the convolutional layers are 31, 14, and 6, and we set the
-        # number of the filters to 32, 64, and 128. All strides are set to 2."
-        self.conv1 = torch.nn.Conv2d(
-            in_channels=3, out_channels=32, kernel_size=31, stride=2, padding=15
-        )
-        self.conv2 = torch.nn.Conv2d(
-            in_channels=32, out_channels=64, kernel_size=14, stride=2, padding=6
-        )
-        self.conv3 = torch.nn.Conv2d(
-            in_channels=64, out_channels=128, kernel_size=6, stride=2, padding=2
-        )
-
-        # Based on paper :
-        # "The weights in convolution layers are sampled from Gaussian distributions N( 0; 0.06^2 )"
+        # CNN layers (fixed random weights from N(0, 0.06^2))
+        self.conv1 = nn.Conv2d(3, 32, kernel_size=31, stride=2, padding=15)
+        self.conv2 = nn.Conv2d(32, 64, kernel_size=14, stride=2, padding=6)
+        self.conv3 = nn.Conv2d(64, 128, kernel_size=6, stride=2, padding=2)
         with torch.no_grad():
-            torch.nn.init.normal_(self.conv1.weight, mean=0.0, std=0.06)
-            torch.nn.init.normal_(self.conv2.weight, mean=0.0, std=0.06)
-            torch.nn.init.normal_(self.conv3.weight, mean=0.0, std=0.06)
+            nn.init.normal_(self.conv1.weight, mean=0.0, std=0.06)
+            nn.init.normal_(self.conv2.weight, mean=0.0, std=0.06)
+            nn.init.normal_(self.conv3.weight, mean=0.0, std=0.06)
 
-        # Based on paper :
-        # "We set Dconv and Desn to 512."
-        self.flatten = torch.nn.Flatten()
-        self.linear = torch.nn.Linear(in_features=8192, out_features=512)
-        self.reservoir = torch.nn.Linear(in_features=512, out_features=512)
-
-        # Based on paper :
-        # "the both weights in the reservoir computing layer Win and W
-        # are sampled from Gaussian distributions N( 0; 0.1^2 )"
+        # Dense layer to get X_conv (8192 -> 512, fixed random from N(0, 0.06^2))
+        self.visual_dense = nn.Linear(8192, 512)
         with torch.no_grad():
-            torch.nn.init.normal_(self.linear.weight, mean=0.0, std=0.1)
-            torch.nn.init.normal_(self.reservoir.weight, mean=0.0, std=0.1)
+            nn.init.normal_(self.visual_dense.weight, mean=0.0, std=0.06)
 
-        # Based on paper :
-        # "sparsity does not significantly affect accuracy, so we set it to 0.8"
-        # "and we set spectral radius to 0.95"
-        # "Leakage ratio is set to 0.8"
-        # "activation functions are set to tanh"
+        # Reservoir: Win (513 -> 512 for [X_conv; 1]) and W (512 -> 512), fixed from N(0, 0.1^2)
+        self.win = nn.Linear(513, 512, bias=False)  # D_conv + 1 = 513
+        self.w_res = nn.Linear(512, 512, bias=False)
+        with torch.no_grad():
+            nn.init.normal_(self.win.weight, mean=0.0, std=0.1)
+            nn.init.normal_(self.w_res.weight, mean=0.0, std=0.1)
+
+        # Reservoir hyperparameters
         self.leak = 0.8
         self.spectral_radius = 0.95
         self.sparsity = 0.8
-        self.activation = torch.nn.Tanh()
+        self.activation = nn.Tanh()
 
-        # adjust self.reservoir according to parameters
+        # Adjust W: apply sparsity first, then scale to spectral radius
+        if do_adjust:
+            with torch.no_grad():
+                # Sparsity: 80% zeros (keep 20% non-zero)
+                mask = torch.rand_like(self.w_res.weight) < (1 - self.sparsity)
+                self.w_res.weight.data *= mask.float()
 
-        # Scale to desired spectral radius
-        eigenvalues = torch.linalg.eigvals(self.reservoir.weight)
-        current_spectral_radius = torch.max(torch.abs(eigenvalues))
+                # Spectral radius scaling after sparsification
+                eigenvalues = torch.linalg.eigvals(self.w_res.weight)
+                current_spectral_radius = torch.max(torch.abs(eigenvalues))
+                if current_spectral_radius > 0:
+                    self.w_res.weight.data *= (
+                        self.spectral_radius / current_spectral_radius
+                    )
 
-        if current_spectral_radius > 0:
-            self.reservoir.weight = self.reservoir.weight * (
-                self.spectral_radius / current_spectral_radius
-            )
-
-        # Apply sparsity
-        with torch.no_grad():
-            mask = torch.rand_like(self.reservoir.weight) > self.sparsity
-            self.reservoir.weight = self.reservoir.weight * mask
-
-        # Formula for reservoir dynamics
-        # X = (1-leak)*X + leak*f(np.dot(W_in, I) + np.dot(W, X))
+        # Stateful reservoir state
+        self.esn_t = None
 
     def forward(self, x):
+        # x: (B, 3, 64, 64)
         x = self.conv1(x)
         x = self.conv2(x)
         x = self.conv3(x)
-        x = self.flatten(x)
-        x = self.linear(x)
-        x = (1 - self.leak) * x + self.leak * self.activation(
-            torch.dot(self.reservoir(x), x) + torch.dot(self.reservoir.weight, x)
-        )
+        x = x.view(x.size(0), -1)  # (B, 8192)
 
-        return x
+        # X_conv(t)
+        x_conv = self.visual_dense(x)  # (B, 512)
+
+        # Augment with bias for Win
+        ones = torch.ones(x.size(0), 1, device=x.device)
+        x_conv_aug = torch.cat((x_conv, ones), dim=1)  # (B, 513)
+
+        # Initialize reservoir if needed
+        if self.esn_t is None:
+            self.esn_t = torch.zeros_like(x_conv)  # (B, 512)
+
+        # Reservoir dynamics
+        # X = (1-leak)*X + leak*f(np.dot(W_in, I) + np.dot(W, X))
+        pre_act = self.win(x_conv_aug) + self.w_res(self.esn_t)  # (B, 512)
+        x_tilde_esn = self.activation(pre_act)
+        x_esn_new = (1 - self.leak) * self.esn_t + self.leak * x_tilde_esn
+
+        # Update state
+        self.esn_t = x_esn_new
+
+        # Output: [X_conv, X_esn, 1] (B, 1025) for controller
+        bias = torch.ones(x.size(0), 1, device=x.device)
+        return torch.cat((x_conv, x_esn_new, bias), dim=1)
+
+    def reset_state(self):
+        self.esn_t = None
