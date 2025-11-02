@@ -7,7 +7,11 @@ requires-python = ">=3.11"
 dependencies = [
     "cmaes>=0.12.0",
     "gymnasium[box2d]>=1.2.1",
+    "matplotlib>=3.10.7",
     "numpy==1.24.0",
     "opencv-python>=4.8.1.78",
+    "pandas>=2.1.0",
     "torch>=2.9.0",
+    "tqdm>=4.67.1",
+    "vizdoom>=1.2.4",
 ]
