@@ -8,7 +8,9 @@ class ActionControllerCar(torch.nn.Module):
         self.activation = activation
 
     def __call__(self, x):
-        x = torch.tanh(x[0].detach())
+        # Handle shape (1, 1) -> extract scalar
+        x = x[0]
+        x = torch.tanh(x)
         a_1 = x[0]
         a_2 = (x[1] + 1) / 2
         a_3 = torch.clip(x[2], 0, 1)
@@ -26,7 +28,8 @@ class ActionControllerDoom(torch.nn.Module):
         action_logit = float(x_flat[0].detach().item())
 
         # Map scalar to discrete action
-        # For binary actions: negative -> left (0), positive -> right (1)
-        action = 0 if action_logit <= 0 else 1
+        # For binary actions: negative -> left (2), positive -> right (1)
+        action = 2 if action_logit <= 0 else 1
 
         return int(action)
+        

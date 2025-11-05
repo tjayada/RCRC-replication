@@ -1,10 +1,30 @@
 import torch
 import torch.nn as nn
+import random
+import numpy as np
 
 
 class ConvolutionalReservoir(nn.Module):
-    def __init__(self, do_adjust: bool = True):
+    def __init__(self, do_adjust: bool = True, seed: int = None, include_bias: bool = True):
         super(ConvolutionalReservoir, self).__init__()
+        
+        # Save current random state (will restore later if seed was provided)
+        torch_state = None
+        np_state = None
+        random_state = None
+        
+        # Set seed for weight initialization if provided
+        if seed is not None:
+            # Save current random state
+            torch_state = torch.get_rng_state()
+            np_state = np.random.get_state()
+            random_state = random.getstate()
+            
+            # Set seeds
+            torch.manual_seed(seed)
+            np.random.seed(seed)
+            random.seed(seed)
+        
         # CNN layers (fixed random weights from N(0, 0.06^2))
         self.conv1 = nn.Conv2d(3, 32, kernel_size=31, stride=2, padding=15)
         self.conv2 = nn.Conv2d(32, 64, kernel_size=14, stride=2, padding=6)
@@ -32,6 +52,9 @@ class ConvolutionalReservoir(nn.Module):
         self.sparsity = 0.8
         self.activation = nn.Tanh()
 
+        # Whether to append bias term to the output feature vector
+        self.include_bias = include_bias
+
         # Adjust W: apply sparsity first, then scale to spectral radius
         if do_adjust:
             with torch.no_grad():
@@ -46,6 +69,17 @@ class ConvolutionalReservoir(nn.Module):
                     self.w_res.weight.data *= (
                         self.spectral_radius / current_spectral_radius
                     )
+        
+        # Restore random state if seed was provided
+        if seed is not None:
+            torch.set_rng_state(torch_state)
+            np.random.set_state(np_state)
+            random.setstate(random_state)
+
+            # Set seeds
+            torch.manual_seed(seed)
+            np.random.seed(seed)
+            random.seed(seed)
 
         # Stateful reservoir state
         self.esn_t = None
@@ -53,12 +87,16 @@ class ConvolutionalReservoir(nn.Module):
     def forward(self, x):
         # x: (B, 3, 64, 64)
         x = self.conv1(x)
+        x = self.activation(x)
         x = self.conv2(x)
+        x = self.activation(x)
         x = self.conv3(x)
+        x = self.activation(x)
         x = x.view(x.size(0), -1)  # (B, 8192)
 
         # X_conv(t)
         x_conv = self.visual_dense(x)  # (B, 512)
+        x_conv = self.activation(x_conv)
 
         # Augment with bias for Win
         ones = torch.ones(x.size(0), 1, device=x.device)
@@ -77,9 +115,12 @@ class ConvolutionalReservoir(nn.Module):
         # Update state
         self.esn_t = x_esn_new
 
-        # Output: [X_conv, X_esn, 1] (B, 1025) for controller
-        bias = torch.ones(x.size(0), 1, device=x.device)
-        return torch.cat((x_conv, x_esn_new, bias), dim=1)
+        # Output features: [X_conv, X_esn] optionally with bias appended
+        if self.include_bias:
+            bias = torch.ones(x.size(0), 1, device=x.device)
+            return torch.cat((x_conv, x_esn_new, bias), dim=1)
+        else:
+            return torch.cat((x_conv, x_esn_new), dim=1)
 
     def reset_state(self):
         self.esn_t = None

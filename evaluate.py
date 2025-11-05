@@ -3,6 +3,7 @@ import os
 import torch
 import numpy as np
 import logging
+import random
 
 from ConvolutionalReservoir import ConvolutionalReservoir
 from environment_config import get_config
@@ -12,6 +13,19 @@ logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+
+# Random seed for reproducibility
+RANDOM_SEED = 42
+
+
+def set_seed(seed: int):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    # For reproducibility
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 
 def load_checkpoint(checkpoint_path: str, model_dir: str = "saved_models"):
@@ -34,7 +48,8 @@ def load_checkpoint(checkpoint_path: str, model_dir: str = "saved_models"):
     return checkpoint
 
 
-def load_model(checkpoint: dict):
+def load_model(checkpoint: dict, seed: int = None):
+
     # Load base model state
     base_model_path = checkpoint.get("model_state_path")
     if base_model_path is None:
@@ -44,8 +59,7 @@ def load_model(checkpoint: dict):
     if not os.path.exists(base_model_path):
         raise FileNotFoundError(f"Base model state not found: {base_model_path}")
 
-    # Create and load model
-    model = ConvolutionalReservoir(do_adjust=False)
+    model = ConvolutionalReservoir(do_adjust=False, seed=seed)
     model.load_state_dict(torch.load(base_model_path, map_location="cpu"))
     model.eval()
 
@@ -64,8 +78,11 @@ def load_model(checkpoint: dict):
 
 
 def evaluate_episode(
-    model, readout_weights, env_config, render_mode="rgb_array", max_frames=1000
+    model, readout_weights, env_config, render_mode="rgb_array", max_frames=None, seed=None
 ):
+    # Use env_config.max_frames if max_frames not specified
+    if max_frames is None:
+        max_frames = env_config.max_frames
     # Create environment with specified render mode
     from env_wrappers import make_env
 
@@ -80,7 +97,8 @@ def evaluate_episode(
     )
 
     # Reset environment and model
-    obs, _ = env.reset()
+    reset_seed = seed  # Use the same seed for reset if provided
+    obs, _ = env.reset(seed=reset_seed) if reset_seed is not None else env.reset()
     model.reset_state()
 
     # Convert observation to torch tensor
@@ -133,13 +151,17 @@ def evaluate_model(
     mode: str = "rgb_array",
     episodes: int = 10,
     model_dir: str = "saved_models",
+    seed: int = None,
 ):
     logger.info(f"Starting evaluation on {env_type} environment")
     logger.info(f"Render mode: {mode}, Episodes: {episodes}")
+    if seed is not None:
+        logger.info(f"Using random seed: {seed} for reproducibility")
+        set_seed(seed)
 
     # Load checkpoint and model
     checkpoint = load_checkpoint(checkpoint_path, model_dir)
-    model, readout_weights = load_model(checkpoint)
+    model, readout_weights = load_model(checkpoint, seed=seed)
 
     # Get environment configuration
     env_config = get_config(env_type)
@@ -150,7 +172,10 @@ def evaluate_model(
 
     for episode in range(episodes):
         try:
-            reward = evaluate_episode(model, readout_weights, env_config, mode)
+            # Use seed + episode number for deterministic but varied evaluation
+            # This ensures reproducibility while testing on different episodes
+            episode_seed = seed + episode if seed is not None else None
+            reward = evaluate_episode(model, readout_weights, env_config, mode, max_frames=env_config.max_frames, seed=episode_seed)
             rewards.append(reward)
             logger.info(f"Episode {episode + 1}/{episodes}: Reward = {reward:.3f}")
         except Exception as e:
@@ -208,8 +233,17 @@ def main():
         default="saved_models",
         help="Directory containing saved models (default: saved_models)",
     )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help=f"Random seed for evaluation (for reproducibility, default: {RANDOM_SEED} if not specified)",
+    )
 
     args = parser.parse_args()
+
+    # Use default seed if not provided
+    seed = args.seed if args.seed is not None else RANDOM_SEED
 
     try:
         evaluate_model(
@@ -218,6 +252,7 @@ def main():
             mode=args.mode,
             episodes=args.episodes,
             model_dir=args.model_dir,
+            seed=seed,
         )
     except KeyboardInterrupt:
         logger.warning("Evaluation interrupted by user")
