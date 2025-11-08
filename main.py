@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 # Configuration: Choose environment type
 # Options: "vizdoom" or "car_racing"
 ENV_TYPE = "vizdoom"
-#ENV_TYPE = "car_racing"
+# ENV_TYPE = "car_racing"
 
 # Random seed for reproducibility (set for scientific replication study)
 RANDOM_SEED = 42
@@ -40,6 +40,7 @@ def set_seed(seed: int):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
+
 # Global variables for worker processes (multiprocessing)
 GLOBAL_MODEL_PATH = None
 GLOBAL_MODEL_STATE = None
@@ -47,10 +48,12 @@ GLOBAL_ENV_CONFIG = None
 GLOBAL_RANDOM_SEED = None
 GLOBAL_TRIAL_SEED_BASE = None
 GLOBAL_TRIAL_COUNTER = None  # mp.Value("i", ...)
-GLOBAL_TRIAL_LOCK = None     # mp.Lock()
+GLOBAL_TRIAL_LOCK = None  # mp.Lock()
 
 
-def _init_worker(model_path, config, seed, trial_seed_base, shared_counter, shared_lock):
+def _init_worker(
+    model_path, config, seed, trial_seed_base, shared_counter, shared_lock
+):
     """Initialize worker process with model path and environment config."""
     global GLOBAL_MODEL_PATH, GLOBAL_MODEL_STATE, GLOBAL_ENV_CONFIG, GLOBAL_RANDOM_SEED
     global GLOBAL_TRIAL_SEED_BASE, GLOBAL_TRIAL_COUNTER, GLOBAL_TRIAL_LOCK
@@ -133,7 +136,11 @@ def worker_with_path(cmaes_weights):
         environment = None
         try:
             # Create a fresh environment for each trial with a unique, reproducible seed
-            if GLOBAL_TRIAL_COUNTER is not None and GLOBAL_TRIAL_LOCK is not None and GLOBAL_TRIAL_SEED_BASE is not None:
+            if (
+                GLOBAL_TRIAL_COUNTER is not None
+                and GLOBAL_TRIAL_LOCK is not None
+                and GLOBAL_TRIAL_SEED_BASE is not None
+            ):
                 with GLOBAL_TRIAL_LOCK:
                     GLOBAL_TRIAL_COUNTER.value += 1
                     unique_offset = GLOBAL_TRIAL_COUNTER.value
@@ -143,15 +150,12 @@ def worker_with_path(cmaes_weights):
             environment = config.make_env()
 
             # Reset the environment with the per-trial seed for reproducibility
-            obs, _ = environment.reset(seed=trial_seed) if trial_seed is not None else environment.reset()
+            obs, _ = (
+                environment.reset(seed=trial_seed)
+                if trial_seed is not None
+                else environment.reset()
+            )
             model.reset_state()
-
-            # show possible actions
-            #print(environment.action_space)
-            #print(environment.action_space.sample())
-            #print(environment.action_space.n)
-            #print(environment.action_space)
-
 
             # Convert observation to torch tensor
             if isinstance(obs, dict):
@@ -221,13 +225,13 @@ def main():
     """Main training loop."""
     set_seed(RANDOM_SEED)
     logger.info(f"Random seed set to {RANDOM_SEED} for reproducibility")
-    
+
     # Set multiprocessing start method
     mp.set_start_method("spawn", force=True)
 
     # Training parameters
     parallel_runs = env_config.parallel_runs
-    pool_size = 16 # TODO: Make this dynamic
+    pool_size = 16  # TODO: Make this dynamic
     generations = 500
 
     # logger.info(f"Starting CMA-ES training on {env_config.env_name}")
@@ -238,7 +242,7 @@ def main():
 
     # Initialize CMA-ES optimizer
     optimizer = CMA(
-        #mean=np.random.normal(loc=0.0, scale=0.1, size=env_config.optimizer_size),
+        # mean=np.random.normal(loc=0.0, scale=0.1, size=env_config.optimizer_size),
         mean=np.zeros(env_config.optimizer_size),
         sigma=1.0,
         population_size=parallel_runs,
@@ -264,7 +268,7 @@ def main():
     # Configure TRIAL_SEED base and shared mp counter/lock for diversified but reproducible env seeds
     trial_seed_base = int(RANDOM_SEED)
 
-    shared_counter = mp.Value('i', 0)
+    shared_counter = mp.Value("i", 0)
     shared_lock = mp.Lock()
 
     # Training loop
@@ -278,7 +282,14 @@ def main():
         with mp.Pool(
             pool_size,
             initializer=_init_worker,
-            initargs=(model_state_path, env_config, RANDOM_SEED, trial_seed_base, shared_counter, shared_lock),
+            initargs=(
+                model_state_path,
+                env_config,
+                RANDOM_SEED,
+                trial_seed_base,
+                shared_counter,
+                shared_lock,
+            ),
         ) as pool:
             async_result = pool.map_async(worker_with_path, candidates, chunksize=1)
             # Wait for results with a reasonable timeout

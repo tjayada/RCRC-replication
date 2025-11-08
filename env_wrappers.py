@@ -75,12 +75,11 @@ def make_vizdoom_env(render_mode="rgb_array"):
         env = gym.make(env_name, render_mode=render_mode)
 
     env = VizDoomObservationWrapper(env, target_shape=(64, 64))
-    
+
     return env
 
 
 def make_env(env_type="vizdoom", render_mode="rgb_array"):
-
     if env_type == "car_racing":
         return make_car_racing_env(render_mode=render_mode)
     elif env_type == "vizdoom":

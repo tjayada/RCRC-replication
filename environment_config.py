@@ -21,7 +21,6 @@ class EnvironmentConfig:
     readout_dim: int = 512 + 512 + 1  # D_conv + D_esn + bias = 1025
 
     def make_env(self):
-
         if self.env_type == EnvironmentType.VIZDOOM:
             return make_env(env_type="vizdoom")
         elif self.env_type == EnvironmentType.CAR_RACING:

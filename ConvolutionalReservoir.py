@@ -5,26 +5,28 @@ import numpy as np
 
 
 class ConvolutionalReservoir(nn.Module):
-    def __init__(self, do_adjust: bool = True, seed: int = None, include_bias: bool = True):
+    def __init__(
+        self, do_adjust: bool = True, seed: int = None, include_bias: bool = True
+    ):
         super(ConvolutionalReservoir, self).__init__()
-        
+
         # Save current random state (will restore later if seed was provided)
         torch_state = None
         np_state = None
         random_state = None
-        
+
         # Set seed for weight initialization if provided
         if seed is not None:
             # Save current random state
             torch_state = torch.get_rng_state()
             np_state = np.random.get_state()
             random_state = random.getstate()
-            
+
             # Set seeds
             torch.manual_seed(seed)
             np.random.seed(seed)
             random.seed(seed)
-        
+
         # CNN layers (fixed random weights from N(0, 0.06^2))
         self.conv1 = nn.Conv2d(3, 32, kernel_size=31, stride=2, padding=15)
         self.conv2 = nn.Conv2d(32, 64, kernel_size=14, stride=2, padding=6)
@@ -69,7 +71,7 @@ class ConvolutionalReservoir(nn.Module):
                     self.w_res.weight.data *= (
                         self.spectral_radius / current_spectral_radius
                     )
-        
+
         # Restore random state if seed was provided
         if seed is not None:
             torch.set_rng_state(torch_state)

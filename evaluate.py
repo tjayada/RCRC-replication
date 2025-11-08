@@ -49,7 +49,6 @@ def load_checkpoint(checkpoint_path: str, model_dir: str = "saved_models"):
 
 
 def load_model(checkpoint: dict, seed: int = None):
-
     # Load base model state
     base_model_path = checkpoint.get("model_state_path")
     if base_model_path is None:
@@ -78,7 +77,12 @@ def load_model(checkpoint: dict, seed: int = None):
 
 
 def evaluate_episode(
-    model, readout_weights, env_config, render_mode="rgb_array", max_frames=None, seed=None
+    model,
+    readout_weights,
+    env_config,
+    render_mode="rgb_array",
+    max_frames=None,
+    seed=None,
 ):
     # Use env_config.max_frames if max_frames not specified
     if max_frames is None:
@@ -175,7 +179,14 @@ def evaluate_model(
             # Use seed + episode number for deterministic but varied evaluation
             # This ensures reproducibility while testing on different episodes
             episode_seed = seed + episode if seed is not None else None
-            reward = evaluate_episode(model, readout_weights, env_config, mode, max_frames=env_config.max_frames, seed=episode_seed)
+            reward = evaluate_episode(
+                model,
+                readout_weights,
+                env_config,
+                mode,
+                max_frames=env_config.max_frames,
+                seed=episode_seed,
+            )
             rewards.append(reward)
             logger.info(f"Episode {episode + 1}/{episodes}: Reward = {reward:.3f}")
         except Exception as e:

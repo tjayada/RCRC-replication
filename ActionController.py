@@ -32,4 +32,3 @@ class ActionControllerDoom(torch.nn.Module):
         action = 2 if action_logit <= 0 else 1
 
         return int(action)
-        
