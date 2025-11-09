@@ -10,6 +10,30 @@ class EnvironmentType(Enum):
     CAR_RACING = "car_racing"
 
 
+class ModelType(Enum):
+    RCRC = "RCRC"
+    VISUAL_MODEL = "VisualModel"
+    DENSE_MODEL = "DenseModel"
+
+
+def get_readout_dim(model_type: str) -> int:
+    """
+    Get the readout dimension based on model type.
+    """
+    model_type_upper = model_type.upper()
+    if model_type_upper == "RCRC":
+        return 512 + 512 + 1  # D_conv + D_esn + bias = 1025
+    elif model_type_upper in ("VISUALMODEL", "VISUAL_MODEL"):
+        return 512  # Visual features only
+    elif model_type_upper in ("DENSEMODEL", "DENSE_MODEL"):
+        return 512  # Dense features only
+    else:
+        raise ValueError(
+            f"Unknown model type: {model_type}. "
+            f"Supported types: 'RCRC', 'VisualModel', 'DenseModel'"
+        )
+
+
 @dataclass
 class EnvironmentConfig:
     env_type: EnvironmentType
@@ -61,14 +85,35 @@ CAR_RACING_CONFIG = EnvironmentConfig(
 )
 
 
-def get_config(env_type: str) -> EnvironmentConfig:
+def get_config(env_type: str, model_type: str = "RCRC") -> EnvironmentConfig:
+    """
+    Get environment configuration with model-specific readout dimension.
+    """
     env_type_lower = env_type.lower()
+    model_readout_dim = get_readout_dim(model_type)
+
     if env_type_lower in ("vizdoom", "doom"):
-        return VIZDOOM_CONFIG
+        config = EnvironmentConfig(
+            env_type=EnvironmentType.VIZDOOM,
+            readout_num_actions=1,
+            discrete_action_space_size=2,
+            max_frames=2100,
+            parallel_runs=32,
+            readout_dim=model_readout_dim,
+        )
     elif env_type_lower in ("car_racing", "carracing", "car"):
-        return CAR_RACING_CONFIG
+        config = EnvironmentConfig(
+            env_type=EnvironmentType.CAR_RACING,
+            readout_num_actions=3,
+            discrete_action_space_size=3,
+            max_frames=1000,
+            parallel_runs=16,
+            readout_dim=model_readout_dim,
+        )
     else:
         raise ValueError(
             f"Unknown environment type: {env_type}. "
             f"Supported types: 'vizdoom', 'car_racing'"
         )
+
+    return config

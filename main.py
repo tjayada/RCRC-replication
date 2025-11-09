@@ -2,33 +2,112 @@ from cmaes import CMA
 import numpy as np
 import torch
 import os
-import collections
 import multiprocessing as mp
 import tqdm
 import logging
 import random
+import argparse
+from datetime import datetime
 
 from ConvolutionalReservoir import ConvolutionalReservoir
+from VisualModel import VisualModel
+from DenseModel import DenseModel
 from environment_config import get_config
 from model_saver import save_base_model, save_training_stats, save_checkpoint
 from plotting import plot_training_progress
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
+# Global logger and log file handler
 logger = logging.getLogger(__name__)
-
-# Configuration: Choose environment type
-# Options: "vizdoom" or "car_racing"
-ENV_TYPE = "vizdoom"
-# ENV_TYPE = "car_racing"
+log_file_handler = None
 
 # Random seed for reproducibility (set for scientific replication study)
 RANDOM_SEED = 42
 
-# Get environment configuration
-env_config = get_config(ENV_TYPE)
+
+def setup_logging(log_file_path: str = None):
+    global log_file_handler
+
+    # Remove existing handlers to avoid duplicates
+    logger.handlers = []
+
+    # Create formatter
+    formatter = logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    )
+
+    # Console handler
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.INFO)
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    # File handler
+    if log_file_path is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        log_file_path = f"training_{timestamp}.log"
+
+    # Ensure directory exists
+    log_dir = os.path.dirname(log_file_path)
+    if log_dir:
+        os.makedirs(log_dir, exist_ok=True)
+
+    log_file_handler = logging.FileHandler(log_file_path, mode="w", encoding="utf-8")
+    log_file_handler.setLevel(logging.INFO)
+    log_file_handler.setFormatter(formatter)
+    logger.addHandler(log_file_handler)
+
+    logger.setLevel(logging.INFO)
+    logger.info(f"Logging initialized. Log file: {log_file_path}")
+
+    return log_file_path
+
+
+def log_to_file_only(message: str, level: int = logging.INFO):
+    """
+    Log a message only to the file handler, not to the console.
+    """
+    # Temporarily remove console handlers, log, then restore them
+    console_handlers = []
+    for handler in logger.handlers[:]:
+        if isinstance(handler, logging.StreamHandler) and not isinstance(
+            handler, logging.FileHandler
+        ):
+            console_handlers.append(handler)
+            logger.removeHandler(handler)
+
+    # Log the message (will only go to file handler now)
+    logger.log(level, message)
+
+    # Restore console handlers
+    for handler in console_handlers:
+        logger.addHandler(handler)
+
+
+def create_model(model_type: str, seed: int, do_adjust: bool = True):
+    """
+    Factory function to create the appropriate model based on model type.
+    """
+    model_type_upper = model_type.upper()
+    if model_type_upper == "RCRC":
+        return ConvolutionalReservoir(do_adjust=do_adjust, seed=seed)
+    elif model_type_upper in ("VISUALMODEL", "VISUAL_MODEL"):
+        return VisualModel(do_adjust=do_adjust, seed=seed)
+    elif model_type_upper in ("DENSEMODEL", "DENSE_MODEL"):
+        return DenseModel(do_adjust=do_adjust, seed=seed)
+    else:
+        raise ValueError(
+            f"Unknown model type: {model_type}. "
+            f"Supported types: 'RCRC', 'VisualModel', 'DenseModel'"
+        )
+
+
+def has_reset_state(model):
+    """
+    Check if model has a reset_state method.
+    """
+    return hasattr(model, "reset_state") and callable(
+        getattr(model, "reset_state", None)
+    )
 
 
 def set_seed(seed: int):
@@ -49,14 +128,19 @@ GLOBAL_RANDOM_SEED = None
 GLOBAL_TRIAL_SEED_BASE = None
 GLOBAL_TRIAL_COUNTER = None  # mp.Value("i", ...)
 GLOBAL_TRIAL_LOCK = None  # mp.Lock()
+GLOBAL_MODEL_TYPE = None
 
 
 def _init_worker(
-    model_path, config, seed, trial_seed_base, shared_counter, shared_lock
+    model_path, config, seed, trial_seed_base, shared_counter, shared_lock, model_type
 ):
     """Initialize worker process with model path and environment config."""
     global GLOBAL_MODEL_PATH, GLOBAL_MODEL_STATE, GLOBAL_ENV_CONFIG, GLOBAL_RANDOM_SEED
-    global GLOBAL_TRIAL_SEED_BASE, GLOBAL_TRIAL_COUNTER, GLOBAL_TRIAL_LOCK
+    global \
+        GLOBAL_TRIAL_SEED_BASE, \
+        GLOBAL_TRIAL_COUNTER, \
+        GLOBAL_TRIAL_LOCK, \
+        GLOBAL_MODEL_TYPE
 
     # Set seed for this worker process
     set_seed(seed)
@@ -69,6 +153,7 @@ def _init_worker(
     GLOBAL_TRIAL_SEED_BASE = trial_seed_base
     GLOBAL_TRIAL_COUNTER = shared_counter
     GLOBAL_TRIAL_LOCK = shared_lock
+    GLOBAL_MODEL_TYPE = model_type
 
     # Set signal handlers to prevent hanging on Ctrl+C in worker processes
     import signal
@@ -107,14 +192,19 @@ def worker_with_path(cmaes_weights):
         tuple: (cmaes_weights, negative_mean_reward) for CMA-ES optimization
     """
     global GLOBAL_MODEL_STATE, GLOBAL_ENV_CONFIG, GLOBAL_RANDOM_SEED
-    global GLOBAL_TRIAL_SEED_BASE, GLOBAL_TRIAL_COUNTER, GLOBAL_TRIAL_LOCK
+    global \
+        GLOBAL_TRIAL_SEED_BASE, \
+        GLOBAL_TRIAL_COUNTER, \
+        GLOBAL_TRIAL_LOCK, \
+        GLOBAL_MODEL_TYPE
 
     config = GLOBAL_ENV_CONFIG
     base_seed = GLOBAL_RANDOM_SEED
+    model_type = GLOBAL_MODEL_TYPE
     total_reward = []
 
     # Build model without heavy adjustment; weights will be loaded
-    model = ConvolutionalReservoir(do_adjust=False, seed=base_seed)
+    model = create_model(model_type, seed=base_seed, do_adjust=False)
 
     # Load model state once per worker (lazy loading)
     if GLOBAL_MODEL_STATE is None:
@@ -155,7 +245,9 @@ def worker_with_path(cmaes_weights):
                 if trial_seed is not None
                 else environment.reset()
             )
-            model.reset_state()
+            # Only reset state for models that have a reservoir (RCRC)
+            if has_reset_state(model):
+                model.reset_state()
 
             # Convert observation to torch tensor
             if isinstance(obs, dict):
@@ -223,18 +315,93 @@ def worker_with_path(cmaes_weights):
 
 def main():
     """Main training loop."""
-    set_seed(RANDOM_SEED)
-    logger.info(f"Random seed set to {RANDOM_SEED} for reproducibility")
+    # Parse command-line arguments
+    parser = argparse.ArgumentParser(
+        description="Train a model using CMA-ES optimization",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+                    Examples:
+                    python main.py --model RCRC --env vizdoom
+                    python main.py --model VisualModel --env car_racing
+                    python main.py --model DenseModel --env vizdoom
+                """,
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="RCRC",
+        choices=["RCRC", "VisualModel", "DenseModel"],
+        help="Model type to train (default: RCRC)",
+    )
+    parser.add_argument(
+        "--env",
+        type=str,
+        default="vizdoom",
+        choices=["vizdoom", "car_racing"],
+        help="Environment type (default: vizdoom)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=RANDOM_SEED,
+        help=f"Random seed for reproducibility (default: {RANDOM_SEED})",
+    )
+    parser.add_argument(
+        "--generations",
+        type=int,
+        default=500,
+        help="Number of generations to train (default: 500)",
+    )
+    parser.add_argument(
+        "--pool-size",
+        type=int,
+        default=16,
+        help="Number of worker processes in the pool (default: 16)",
+    )
+    parser.add_argument(
+        "--save-dir",
+        type=str,
+        default=None,
+        help="Directory to save models and checkpoints (default: ./saved_models)",
+    )
+
+    args = parser.parse_args()
+    model_type = args.model
+    env_type = args.env
+    random_seed = args.seed
+    generations = args.generations
+    pool_size = args.pool_size
+
+    # Determine save directory and set up logging early
+    save_dir = (
+        args.save_dir if args.save_dir else os.path.join(os.getcwd(), "saved_models")
+    )
+
+    # Set up logging to file in save directory (construct log path before any path conversion)
+    log_file_path = os.path.join(save_dir, "training.log")
+    setup_logging(log_file_path)
+
+    # Ensure save_dir is absolute path for file operations (if needed)
+    if not os.path.isabs(save_dir):
+        save_dir = os.path.abspath(save_dir)
+
+    # Get environment configuration with model-specific readout dimension
+    env_config = get_config(env_type, model_type=model_type)
+
+    set_seed(random_seed)
+    logger.info(f"Random seed set to {random_seed} for reproducibility")
+    logger.info(f"Model type: {model_type}")
+    logger.info(f"Number of generations: {generations}")
+    logger.info(f"Number of worker processes: {pool_size}")
+    logger.info(f"Parallel runs: {env_config.parallel_runs}")
+    logger.info(f"Environment type: {env_type}")
 
     # Set multiprocessing start method
     mp.set_start_method("spawn", force=True)
 
     # Training parameters
     parallel_runs = env_config.parallel_runs
-    pool_size = 16  # TODO: Make this dynamic
-    generations = 500
 
-    # logger.info(f"Starting CMA-ES training on {env_config.env_name}")
     logger.info(
         f"Environment config: readout_num_actions={env_config.readout_num_actions}, "
         f"readout_dim={env_config.readout_dim}, optimizer_size={env_config.optimizer_size}"
@@ -249,16 +416,14 @@ def main():
     )
 
     # Prepare and save base (frozen) model
-    save_dir = os.path.join(os.getcwd(), "saved_models")
-    fixed_model = ConvolutionalReservoir(seed=RANDOM_SEED)
+    fixed_model = create_model(model_type, seed=random_seed, do_adjust=True)
     model_state_path = save_base_model(fixed_model, save_dir)
-    logger.info(f"Saved base model to {model_state_path}")
+    logger.info(f"Saved base model to {os.path.relpath(model_state_path)}")
 
     # Track metrics
     gen_indices = []
     best_avg_scores = []
     mean_avg_scores = []
-    recent_best = collections.deque(maxlen=50)  # (gen, best_avg, best_weights)
 
     # Track global best
     best_global_score = float("-inf")
@@ -266,7 +431,7 @@ def main():
     best_global_gen = None
 
     # Configure TRIAL_SEED base and shared mp counter/lock for diversified but reproducible env seeds
-    trial_seed_base = int(RANDOM_SEED)
+    trial_seed_base = int(random_seed)
 
     shared_counter = mp.Value("i", 0)
     shared_lock = mp.Lock()
@@ -285,22 +450,17 @@ def main():
             initargs=(
                 model_state_path,
                 env_config,
-                RANDOM_SEED,
+                random_seed,
                 trial_seed_base,
                 shared_counter,
                 shared_lock,
+                model_type,
             ),
         ) as pool:
             async_result = pool.map_async(worker_with_path, candidates, chunksize=1)
-            # Wait for results with a reasonable timeout
-            # 15 min per generation: 6 workers * 2 trials * ~750s max = 900s with buffer
+            # Wait for results
             try:
-                solutions = async_result.get(timeout=900)
-            except mp.TimeoutError:
-                logger.error(f"Generation {gen} timed out - likely hang detected")
-                pool.terminate()
-                pool.join()
-                raise RuntimeError(f"Training stopped due to hang in generation {gen}")
+                solutions = async_result.get()
             except KeyboardInterrupt:
                 logger.warning("Received KeyboardInterrupt during generation")
                 pool.terminate()
@@ -320,32 +480,24 @@ def main():
 
         # Update progress bar
         pbar.set_description(f"Gen {gen} | Best {best_avg:.1f} | Mean {mean_avg:.1f}")
-        tqdm.tqdm.write(
+
+        # Write detailed message to log file only (doesn't interrupt tqdm)
+        log_to_file_only(
             f"Generation {gen}: Best Avg Reward over 8 trials "
             f"(among {parallel_runs} workers): {best_avg:.3f} | Mean: {mean_avg:.3f}"
         )
+
+        # Write shorter message to terminal using tqdm.write (doesn't interrupt progress bar)
+        tqdm.tqdm.write(f"Gen {gen}: Best {best_avg:.3f} | Mean {mean_avg:.3f}")
 
         # Track metrics
         gen_indices.append(gen)
         best_avg_scores.append(best_avg)
         mean_avg_scores.append(mean_avg)
-        recent_best.append((gen, best_avg, best_weights))
 
         # Save training statistics
-        out_csv = os.path.join(os.getcwd(), "training_stats.csv")
+        out_csv = os.path.join(save_dir, "training_stats.csv")
         save_training_stats(gen_indices, best_avg_scores, mean_avg_scores, out_csv)
-
-        # Save rolling best of last 50 generations
-        best_recent_gen, best_recent_score, best_recent_weights = max(
-            recent_best, key=lambda t: t[1]
-        )
-        save_checkpoint(
-            generation=best_recent_gen,
-            avg_reward=best_recent_score,
-            readout_weights=best_recent_weights,
-            model_state_path=model_state_path,
-            output_path=os.path.join(save_dir, "best_last_50.pth"),
-        )
 
         # Save global best
         if best_avg > best_global_score:
@@ -362,12 +514,12 @@ def main():
 
     # Final plot
     env_title = "VizDoom" if env_config.env_type.value == "vizdoom" else "CarRacing"
-    plot_output = os.path.join(os.getcwd(), "training_progress.png")
+    plot_output = os.path.join(save_dir, "training_progress.png")
     try:
         plot_training_progress(
             gen_indices, best_avg_scores, mean_avg_scores, env_title, plot_output
         )
-        logger.info(f"Saved training plot to {plot_output}")
+        logger.info(f"Saved training plot to {os.path.relpath(plot_output)}")
     except Exception as e:
         logger.warning(f"Failed to create plot: {e}")
 
