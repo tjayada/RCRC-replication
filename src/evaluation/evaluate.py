@@ -3,96 +3,23 @@ import os
 import torch
 import numpy as np
 import logging
-import random
 
-from ConvolutionalReservoir import ConvolutionalReservoir
-from VisualModel import VisualModel
-from DenseModel import DenseModel
-from environment_config import get_config
+from ..environments import get_config
+from ..utils import (
+    setup_logging,
+    set_seed,
+    create_model,
+    has_reset_state,
+    process_observation,
+    convert_action_to_numpy,
+)
+from ..environments.env_wrappers import make_env
 
-# Global logger and log file handler
+# Global logger
 logger = logging.getLogger(__name__)
-log_file_handler = None
 
 # Random seed for reproducibility
 RANDOM_SEED = 42
-
-
-def setup_logging(log_file_path: str = None):
-    """
-    Set up logging to both console and file.
-    """
-    global log_file_handler
-
-    # Remove existing handlers to avoid duplicates
-    logger.handlers = []
-
-    # Create formatter
-    formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
-
-    # Console handler
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO)
-    console_handler.setFormatter(formatter)
-    logger.addHandler(console_handler)
-
-    # File handler
-    if log_file_path is not None:
-        # Ensure directory exists
-        log_dir = os.path.dirname(log_file_path)
-        if log_dir:
-            os.makedirs(log_dir, exist_ok=True)
-
-        log_file_handler = logging.FileHandler(
-            log_file_path, mode="w", encoding="utf-8"
-        )
-        log_file_handler.setLevel(logging.INFO)
-        log_file_handler.setFormatter(formatter)
-        logger.addHandler(log_file_handler)
-
-    logger.setLevel(logging.INFO)
-
-    if log_file_path is not None:
-        logger.info(f"Logging initialized. Log file: {log_file_path}")
-
-
-def set_seed(seed: int):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    # For reproducibility
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-
-
-def create_model(model_type: str, seed: int, do_adjust: bool = True):
-    """
-    Factory function to create the appropriate model based on model type.
-    """
-    model_type_upper = model_type.upper()
-    if model_type_upper == "RCRC":
-        return ConvolutionalReservoir(do_adjust=do_adjust, seed=seed)
-    elif model_type_upper in ("VISUALMODEL", "VISUAL_MODEL"):
-        return VisualModel(do_adjust=do_adjust, seed=seed)
-    elif model_type_upper in ("DENSEMODEL", "DENSE_MODEL"):
-        return DenseModel(do_adjust=do_adjust, seed=seed)
-    else:
-        raise ValueError(
-            f"Unknown model type: {model_type}. "
-            f"Supported types: 'RCRC', 'VisualModel', 'DenseModel'"
-        )
-
-
-def has_reset_state(model):
-    """
-    Check if model has a reset_state method (RCRC).
-    """
-    return hasattr(model, "reset_state") and callable(
-        getattr(model, "reset_state", None)
-    )
 
 
 def load_checkpoint(checkpoint_path: str, model_dir: str = "saved_models"):
@@ -105,9 +32,9 @@ def load_checkpoint(checkpoint_path: str, model_dir: str = "saved_models"):
         full_path = os.path.join(model_dir, checkpoint_path)
 
     if not os.path.exists(full_path):
-        raise FileNotFoundError(f"Checkpoint not found: {full_path}")
+        raise FileNotFoundError(f"Checkpoint not found: {os.path.relpath(full_path)}")
 
-    logger.info(f"Loading checkpoint from {full_path}")
+    logger.info(f"Loading checkpoint from {os.path.relpath(full_path)}")
     checkpoint = torch.load(full_path, map_location="cpu", weights_only=False)
 
     # Store checkpoint path for potential use in load_model
@@ -149,7 +76,9 @@ def load_model(checkpoint: dict, model_type: str, seed: int = None):
             # Otherwise, try as-is (might be relative to current working directory)
 
     if not os.path.exists(base_model_path):
-        raise FileNotFoundError(f"Base model state not found: {base_model_path}")
+        raise FileNotFoundError(
+            f"Base model state not found: {os.path.relpath(base_model_path)}"
+        )
 
     # Create model based on model type
     model = create_model(model_type, seed=seed, do_adjust=False)
@@ -182,8 +111,6 @@ def evaluate_episode(
     if max_frames is None:
         max_frames = env_config.max_frames
     # Create environment with specified render mode
-    from env_wrappers import make_env
-
     env = make_env(env_type=env_config.env_type.value, render_mode=render_mode)
 
     # Create action controller
@@ -202,13 +129,7 @@ def evaluate_episode(
         model.reset_state()
 
     # Convert observation to torch tensor
-    if isinstance(obs, dict):
-        obs = obs.get("screen", obs)
-
-    if not isinstance(obs, torch.Tensor):
-        obs = torch.tensor(obs, dtype=torch.float32)
-    else:
-        obs = obs.float()
+    obs = process_observation(obs)
 
     # Run episode
     done = False
@@ -223,8 +144,7 @@ def evaluate_episode(
             action = take_action(out)
 
             # Convert to numpy if needed
-            if isinstance(action, torch.Tensor):
-                action = action.detach().cpu().numpy()
+            action = convert_action_to_numpy(action)
 
             # Step environment
             obs, reward, terminated, truncated, info = env.step(action)
@@ -233,13 +153,7 @@ def evaluate_episode(
             frame += 1
 
             # Convert next observation to torch tensor
-            if isinstance(obs, dict):
-                obs = obs.get("screen", obs)
-
-            if not isinstance(obs, torch.Tensor):
-                obs = torch.tensor(obs, dtype=torch.float32)
-            else:
-                obs = obs.float()
+            obs = process_observation(obs)
 
     env.close()
     return episode_reward
@@ -303,14 +217,18 @@ def evaluate_model(
     # Print statistics
     if rewards:
         rewards_array = np.array(rewards)
+        mean_reward = np.mean(rewards_array)
+        std_reward = np.std(rewards_array)
         logger.info("=" * 50)
         logger.info("Evaluation Results:")
         logger.info(f"  Episodes: {len(rewards)}")
-        logger.info(f"  Mean Reward: {np.mean(rewards_array):.3f}")
-        logger.info(f"  Std Reward: {np.std(rewards_array):.3f}")
+        logger.info(f"  Mean Reward: {mean_reward:.3f}")
+        logger.info(f"  Std Reward: {std_reward:.3f}")
         logger.info(f"  Min Reward: {np.min(rewards_array):.3f}")
         logger.info(f"  Max Reward: {np.max(rewards_array):.3f}")
         logger.info(f"  Median Reward: {np.median(rewards_array):.3f}")
+        logger.info("=" * 50)
+        logger.info(f"Final Result: {mean_reward:.0f} ± {std_reward:.0f}")
         logger.info("=" * 50)
 
 
@@ -321,9 +239,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
                 Examples:
-                python evaluate.py --model_type RCRC --env_type vizdoom
-                python evaluate.py --model_type VisualModel --env_type car_racing --checkpoint best_overall.pth
-                python evaluate.py --model_type DenseModel --env_type vizdoom --model_dir ./saved_models
+                python -m src.evaluation.evaluate --model_type RCRC --env_type vizdoom
+                python -m src.evaluation.evaluate --model_type VisualModel --env_type car_racing --checkpoint best_overall.pth
+                python -m src.evaluation.evaluate --model_type DenseModel --env_type vizdoom --model_dir ./results/models
              """,
     )
     parser.add_argument(
@@ -349,8 +267,8 @@ def main():
     parser.add_argument(
         "--model_dir",
         type=str,
-        default="saved_models",
-        help="Directory containing saved models (default: saved_models). Used if --checkpoint is a filename",
+        default="results/models",
+        help="Directory containing saved models (default: results/models). Used if --checkpoint is a filename",
     )
     parser.add_argument(
         "--mode",
@@ -362,8 +280,8 @@ def main():
     parser.add_argument(
         "--episodes",
         type=int,
-        default=10,
-        help="Number of episodes to evaluate (default: 10)",
+        default=100,
+        help="Number of episodes to evaluate (default: 100)",
     )
     parser.add_argument(
         "--seed",

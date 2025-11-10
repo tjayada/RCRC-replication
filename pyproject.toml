@@ -16,3 +16,9 @@ dependencies = [
     "tqdm>=4.67.1",
     "vizdoom>=1.2.4",
 ]
+
+[tool.setuptools]
+packages = ["src", "src.models", "src.environments", "src.training", "src.evaluation", "src.analysis", "src.utils"]
+
+[tool.setuptools.package-dir]
+"" = "."

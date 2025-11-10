@@ -5,120 +5,28 @@ import os
 import multiprocessing as mp
 import tqdm
 import logging
-import random
 import argparse
-from datetime import datetime
 
-from ConvolutionalReservoir import ConvolutionalReservoir
-from VisualModel import VisualModel
-from DenseModel import DenseModel
-from environment_config import get_config
-from model_saver import save_base_model, save_training_stats, save_checkpoint
-from plotting import plot_training_progress
+from ..environments import get_config
+from ..utils import (
+    setup_logging,
+    log_to_file_only,
+    set_seed,
+    create_model,
+    has_reset_state,
+    process_observation,
+    convert_action_to_numpy,
+    save_base_model,
+    save_training_stats,
+    save_checkpoint,
+    plot_training_progress,
+)
 
-# Global logger and log file handler
+# Global logger
 logger = logging.getLogger(__name__)
-log_file_handler = None
 
 # Random seed for reproducibility (set for scientific replication study)
 RANDOM_SEED = 42
-
-
-def setup_logging(log_file_path: str = None):
-    global log_file_handler
-
-    # Remove existing handlers to avoid duplicates
-    logger.handlers = []
-
-    # Create formatter
-    formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
-
-    # Console handler
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO)
-    console_handler.setFormatter(formatter)
-    logger.addHandler(console_handler)
-
-    # File handler
-    if log_file_path is None:
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        log_file_path = f"training_{timestamp}.log"
-
-    # Ensure directory exists
-    log_dir = os.path.dirname(log_file_path)
-    if log_dir:
-        os.makedirs(log_dir, exist_ok=True)
-
-    log_file_handler = logging.FileHandler(log_file_path, mode="w", encoding="utf-8")
-    log_file_handler.setLevel(logging.INFO)
-    log_file_handler.setFormatter(formatter)
-    logger.addHandler(log_file_handler)
-
-    logger.setLevel(logging.INFO)
-    logger.info(f"Logging initialized. Log file: {log_file_path}")
-
-    return log_file_path
-
-
-def log_to_file_only(message: str, level: int = logging.INFO):
-    """
-    Log a message only to the file handler, not to the console.
-    """
-    # Temporarily remove console handlers, log, then restore them
-    console_handlers = []
-    for handler in logger.handlers[:]:
-        if isinstance(handler, logging.StreamHandler) and not isinstance(
-            handler, logging.FileHandler
-        ):
-            console_handlers.append(handler)
-            logger.removeHandler(handler)
-
-    # Log the message (will only go to file handler now)
-    logger.log(level, message)
-
-    # Restore console handlers
-    for handler in console_handlers:
-        logger.addHandler(handler)
-
-
-def create_model(model_type: str, seed: int, do_adjust: bool = True):
-    """
-    Factory function to create the appropriate model based on model type.
-    """
-    model_type_upper = model_type.upper()
-    if model_type_upper == "RCRC":
-        return ConvolutionalReservoir(do_adjust=do_adjust, seed=seed)
-    elif model_type_upper in ("VISUALMODEL", "VISUAL_MODEL"):
-        return VisualModel(do_adjust=do_adjust, seed=seed)
-    elif model_type_upper in ("DENSEMODEL", "DENSE_MODEL"):
-        return DenseModel(do_adjust=do_adjust, seed=seed)
-    else:
-        raise ValueError(
-            f"Unknown model type: {model_type}. "
-            f"Supported types: 'RCRC', 'VisualModel', 'DenseModel'"
-        )
-
-
-def has_reset_state(model):
-    """
-    Check if model has a reset_state method.
-    """
-    return hasattr(model, "reset_state") and callable(
-        getattr(model, "reset_state", None)
-    )
-
-
-def set_seed(seed: int):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    # For reproducibility
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-
 
 # Global variables for worker processes (multiprocessing)
 GLOBAL_MODEL_PATH = None
@@ -174,8 +82,6 @@ def _init_worker(
     os.environ["MKL_NUM_THREADS"] = "1"
     os.environ["NUMEXPR_NUM_THREADS"] = "1"
     os.environ["OPENBLAS_NUM_THREADS"] = "1"
-
-    # logger.info("Worker process initialized")
 
 
 def worker_with_path(cmaes_weights):
@@ -250,13 +156,7 @@ def worker_with_path(cmaes_weights):
                 model.reset_state()
 
             # Convert observation to torch tensor
-            if isinstance(obs, dict):
-                obs = obs.get("screen", obs)
-
-            if not isinstance(obs, torch.Tensor):
-                obs = torch.tensor(obs, dtype=torch.float32)
-            else:
-                obs = obs.float()
+            obs = process_observation(obs)
 
             # Run episode
             done = False
@@ -271,8 +171,7 @@ def worker_with_path(cmaes_weights):
                     action = take_action(out)
 
                     # Convert to numpy if needed (CarRacing returns tensor)
-                    if isinstance(action, torch.Tensor):
-                        action = action.detach().numpy()
+                    action = convert_action_to_numpy(action)
 
                     # Step environment
                     obs, reward, terminated, truncated, info = environment.step(action)
@@ -281,13 +180,7 @@ def worker_with_path(cmaes_weights):
                     frame += 1
 
                     # Convert next observation to torch tensor
-                    if isinstance(obs, dict):
-                        obs = obs.get("screen", obs)
-
-                    if not isinstance(obs, torch.Tensor):
-                        obs = torch.tensor(obs, dtype=torch.float32)
-                    else:
-                        obs = obs.float()
+                    obs = process_observation(obs)
 
             total_reward.append(episode_reward)
 
@@ -321,9 +214,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
                     Examples:
-                    python main.py --model RCRC --env vizdoom
-                    python main.py --model VisualModel --env car_racing
-                    python main.py --model DenseModel --env vizdoom
+                    python -m src.training.train --model RCRC --env vizdoom
+                    python -m src.training.train --model VisualModel --env car_racing
+                    python -m src.training.train --model DenseModel --env vizdoom
                 """,
     )
     parser.add_argument(
@@ -362,7 +255,7 @@ def main():
         "--save-dir",
         type=str,
         default=None,
-        help="Directory to save models and checkpoints (default: ./saved_models)",
+        help="Directory to save models and checkpoints (default: ./results/models)",
     )
 
     args = parser.parse_args()
@@ -374,7 +267,9 @@ def main():
 
     # Determine save directory and set up logging early
     save_dir = (
-        args.save_dir if args.save_dir else os.path.join(os.getcwd(), "saved_models")
+        args.save_dir
+        if args.save_dir
+        else os.path.join(os.getcwd(), "results", "models", f"{env_type}_{model_type}")
     )
 
     # Set up logging to file in save directory (construct log path before any path conversion)

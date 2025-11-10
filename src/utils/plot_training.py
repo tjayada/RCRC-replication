@@ -3,7 +3,7 @@ import os
 import pandas as pd
 import logging
 
-from plotting import plot_training_progress
+from . import plot_training_progress
 
 # Configure logging
 logging.basicConfig(

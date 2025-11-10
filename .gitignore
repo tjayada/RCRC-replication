@@ -210,11 +210,7 @@ __marimo__/
 saved_models/
 
 # data files
-results_car_racing/
-results_vizdoom/
-*.png 
-*.csv
+results/
 
 # VizDoom
-_vizdoom/
 _vizdoom.ini

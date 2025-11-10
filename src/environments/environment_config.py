@@ -1,8 +1,8 @@
 from enum import Enum
 from dataclasses import dataclass
 
-from env_wrappers import make_env
-from ActionController import ActionControllerCar, ActionControllerDoom
+from .env_wrappers import make_env
+from .action_controller import ActionControllerCar, ActionControllerDoom
 
 
 class EnvironmentType(Enum):
@@ -37,7 +37,6 @@ def get_readout_dim(model_type: str) -> int:
 @dataclass
 class EnvironmentConfig:
     env_type: EnvironmentType
-    # env_name: str
     readout_num_actions: int  # Number of outputs from readout layer
     discrete_action_space_size: int  # Number of discrete actions (for VizDoom)
     max_frames: int  # Maximum number of frames per episode

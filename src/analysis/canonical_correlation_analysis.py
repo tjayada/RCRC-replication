@@ -3,8 +3,6 @@ import numpy as np
 import argparse
 import torch
 import logging
-import random
-from datetime import datetime
 from typing import List, Dict, Tuple
 from itertools import combinations
 from tqdm import tqdm
@@ -12,82 +10,22 @@ from tqdm import tqdm
 from sklearn.cross_decomposition import CCA
 from sklearn.preprocessing import StandardScaler
 
-from environment_config import get_config
-from ConvolutionalReservoir import ConvolutionalReservoir
+from ..environments import get_config
+from ..models import ConvolutionalReservoir
+from ..utils import (
+    setup_logging,
+    logged_write,
+    set_seed,
+    has_reset_state,
+    process_observation,
+)
 
 import warnings
 
 warnings.filterwarnings("ignore")
 
-# Global logger and log file handler
+# Global logger
 logger = logging.getLogger(__name__)
-log_file_handler = None
-
-
-def setup_logging(log_file_path: str = None):
-    global log_file_handler
-
-    # Remove existing handlers to avoid duplicates
-    logger.handlers = []
-
-    # Create formatter
-    formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
-
-    # Console handler
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO)
-    console_handler.setFormatter(formatter)
-    logger.addHandler(console_handler)
-
-    # File handler
-    if log_file_path is None:
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        log_file_path = f"cca_analysis_{timestamp}.log"
-
-    # Ensure directory exists
-    log_dir = os.path.dirname(log_file_path)
-    if log_dir:
-        os.makedirs(log_dir, exist_ok=True)
-
-    log_file_handler = logging.FileHandler(log_file_path, mode="w", encoding="utf-8")
-    log_file_handler.setLevel(logging.INFO)
-    log_file_handler.setFormatter(formatter)
-    logger.addHandler(log_file_handler)
-
-    logger.setLevel(logging.INFO)
-    logger.info(f"Logging initialized. Log file: {log_file_path}")
-
-    return log_file_path
-
-
-def logged_write(message: str, level: int = logging.INFO):
-    """
-    Write message to both tqdm (for progress bars) and logger (for file logging).
-
-    Args:
-        message: Message to write
-        level: Logging level (default: INFO)
-    """
-    # tqdm.write(message)
-    if level == logging.INFO:
-        logger.info(message)
-    elif level == logging.WARNING:
-        logger.warning(message)
-    elif level == logging.ERROR:
-        logger.error(message)
-    elif level == logging.DEBUG:
-        logger.debug(message)
-
-
-def set_seed(seed: int):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
 
 
 def roll_out_random_features(
@@ -154,16 +92,13 @@ def roll_out_random_features(
 
         # Reset model states at the start of each trial
         for m in models:
-            if hasattr(m, "reset_state"):
+            if has_reset_state(m):
                 m.reset_state()
 
         trial_frames = 0
         for frame in range(frames_per_trial):
             # Observation to torch tensor (expects (1, 3, 64, 64))
-            if not isinstance(obs, torch.Tensor):
-                obs_t = torch.tensor(obs, dtype=torch.float32)
-            else:
-                obs_t = obs.float()
+            obs_t = process_observation(obs)
 
             # Extract features for each model on the same observation
             with torch.no_grad():
@@ -215,7 +150,7 @@ def roll_out_random_features(
     return features_by_seed_arrays
 
 
-def perform_cca_for_paper_replication(
+def perform_cca(
     X: np.ndarray,
     Y: np.ndarray,
 ) -> float:
@@ -225,7 +160,6 @@ def perform_cca_for_paper_replication(
     Args:
         X: First feature array of shape (n_samples, n_features)
         Y: Second feature array of shape (n_samples, n_features)
-        verbose: Whether to print intermediate steps
 
     Returns:
         Maximum canonical correlation (scalar between -1 and 1)
@@ -260,7 +194,7 @@ def perform_cca_for_paper_replication(
         return np.nan
 
 
-def perform_cca_comparisons_paper_style(
+def perform_cca_comparisons(
     features_by_seed: Dict[int, np.ndarray],
 ) -> Tuple[Dict[Tuple[int, int], float], Dict[str, float]]:
     """
@@ -296,7 +230,7 @@ def perform_cca_comparisons_paper_style(
         pbar.set_description(f"Comparing seed {seed1} vs {seed2}")
 
         try:
-            max_corr = perform_cca_for_paper_replication(X, Y)
+            max_corr = perform_cca(X, Y)
 
             if not np.isnan(max_corr):
                 results[(seed1, seed2)] = max_corr
@@ -383,7 +317,7 @@ if __name__ == "__main__":
         "--save-dir",
         type=str,
         default=None,
-        help="Directory to save/load features and results (default: ./results)",
+        help="Directory to save/load features and results (default: ./results/cca)",
     )
 
     parser.add_argument(
@@ -407,7 +341,11 @@ if __name__ == "__main__":
     MODEL_SEEDS = list(range(1, args.num_seeds + 1))
     TRIALS = args.trials
     FRAMES_PER_TRIAL = args.frames_per_trial
-    SAVE_DIR = args.save_dir if args.save_dir else os.path.join(os.getcwd(), "results")
+    SAVE_DIR = (
+        args.save_dir
+        if args.save_dir
+        else os.path.join(os.getcwd(), "results", "cca", ENV_TYPE)
+    )
 
     # Set up logging to file
     log_file_path = os.path.join(SAVE_DIR, "cca_analysis.log")
@@ -429,7 +367,6 @@ if __name__ == "__main__":
             model_seeds=MODEL_SEEDS,
             trials=TRIALS,
             frames_per_trial=FRAMES_PER_TRIAL,
-            # include_bias=INCLUDE_BIAS,
             base_env_seed=args.base_env_seed,
             base_action_seed=args.base_action_seed,
             save_dir=SAVE_DIR,
@@ -477,7 +414,7 @@ if __name__ == "__main__":
     logged_write("Data validation complete")
 
     # Perform CCA comparisons (paper replication)
-    results, summary_stats = perform_cca_comparisons_paper_style(feats)
+    results, summary_stats = perform_cca_comparisons(feats)
 
     # Save results using numpy
     if len(results) > 0:

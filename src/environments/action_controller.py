@@ -2,6 +2,10 @@ import torch
 
 
 class ActionControllerCar(torch.nn.Module):
+    """
+    Action controller for CarRacing environment.
+    Takes a vector of model outputs and maps it to a vector of 3 actions.
+    """
     def __init__(self, activation=torch.tanh):
         super(ActionControllerCar, self).__init__()
 
@@ -19,6 +23,10 @@ class ActionControllerCar(torch.nn.Module):
 
 
 class ActionControllerDoom(torch.nn.Module):
+    """
+    Action controller for VizDoom environment.
+    Takes a scalar of model output and maps it to a single binary action.
+    """
     def __init__(self):
         super(ActionControllerDoom, self).__init__()
 

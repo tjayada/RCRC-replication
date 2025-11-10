@@ -5,7 +5,11 @@ import numpy as np
 
 
 class VisualModel(nn.Module):
-    def __init__(self, do_adjust: bool = True, seed: int = None):
+    """
+    Visual model.
+    Uses a convolutional neural network to extract features from the observation.
+    """
+    def __init__(self, seed: int = None):
         super(VisualModel, self).__init__()
 
         # Save current random state

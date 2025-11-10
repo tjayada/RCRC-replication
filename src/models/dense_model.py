@@ -5,6 +5,10 @@ import numpy as np
 
 
 class DenseModel(nn.Module):
+    """
+    Dense model.
+    Uses a dense neural network to extract features from the observation.
+    """
     def __init__(self, seed: int = None):
         super(DenseModel, self).__init__()
 
