@@ -64,11 +64,11 @@ def plot_combined_training(
         plt.title(f"{env_title}: Average Cumulative Score vs. Generations")
         plt.legend(loc="best")
         plt.grid(True, alpha=0.3)
-        
+
         # Set y-axis limits if provided
         if ylim is not None:
             plt.ylim(ylim)
-        
+
         plt.savefig(output_path, dpi=150, bbox_inches="tight")
         plt.close()
     except ImportError as e:

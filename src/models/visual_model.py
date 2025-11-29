@@ -9,6 +9,7 @@ class VisualModel(nn.Module):
     Visual model.
     Uses a convolutional neural network to extract features from the observation.
     """
+
     def __init__(self, seed: int = None):
         super(VisualModel, self).__init__()
 

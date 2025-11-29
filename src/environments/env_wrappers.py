@@ -8,6 +8,7 @@ class VizDoomObservationWrapper(gym.ObservationWrapper):
     Observation wrapper for VizDoom environment, since it returns a dictionary with a "screen" key.
     Resizes the screen observation to the target shape and converts it to a float32 tensor.
     """
+
     def __init__(self, env, target_shape=(64, 64)):
         super().__init__(env)
         self.target_shape = target_shape

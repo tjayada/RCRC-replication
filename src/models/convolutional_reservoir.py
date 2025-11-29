@@ -10,6 +10,7 @@ class ConvolutionalReservoir(nn.Module):
     Uses a convolutional neural network to extract features from the observation,
     and a reservoir to process the features.
     """
+
     def __init__(
         self, do_adjust: bool = True, seed: int = None, include_bias: bool = True
     ):

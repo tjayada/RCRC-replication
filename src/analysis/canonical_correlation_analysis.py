@@ -142,7 +142,7 @@ def roll_out_random_features(
 
     # Save to disk if requested
     # Commented out for now because "turning it off" wasnt working properly
-    #if save_dir is not None:
+    # if save_dir is not None:
     #    for s in model_seeds:
     #        out_path = os.path.join(save_dir, f"features_seed_{s}.npy")
     #        np.save(out_path, features_by_seed_arrays[s])
