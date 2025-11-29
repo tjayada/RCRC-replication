@@ -1,0 +1,23 @@
+2025-11-12 09:48:21,445 - src.utils.logging - INFO - Logging initialized. Log file: results/cca/car_racing/cca_analysis.log
+2025-11-12 09:48:21,445 - __main__ - INFO - Canonical correlation analysis
+2025-11-12 09:48:21,445 - __main__ - INFO - Environment: car_racing
+2025-11-12 09:48:21,445 - __main__ - INFO - Model seeds: 20 (1..20)
+2025-11-12 09:48:21,445 - __main__ - INFO - Save directory: results/cca/car_racing
+2025-11-12 09:48:21,445 - __main__ - INFO - Mode: GENERATING NEW FEATURES
+2025-11-12 09:48:21,445 - __main__ - INFO - Running environment and collecting features...
+2025-11-12 09:48:21,445 - __main__ - INFO - Environment: car_racing
+2025-11-12 09:48:21,445 - __main__ - INFO - Models: 20 seeds
+2025-11-12 09:48:21,445 - __main__ - INFO - Trials: 20
+2025-11-12 09:48:21,445 - __main__ - INFO - Max frames per trial: 1000
+2025-11-12 10:01:25,629 - __main__ - INFO - Total environment frames processed: 20000
+2025-11-12 10:01:42,000 - __main__ - INFO - All features saved to results/cca/car_racing
+2025-11-12 10:01:43,246 - __main__ - INFO - Data validation complete
+2025-11-12 10:01:43,246 - __main__ - INFO - Computing CCA for 190 pairs of seeds...
+2025-11-12 10:41:55,240 - __main__ - INFO - Summary statistics (across 190 pairs):
+2025-11-12 10:41:55,240 - __main__ - INFO -   Mean maximum canonical correlation: 0.99977 ± 0.0002
+2025-11-12 10:41:55,240 - __main__ - INFO -   Min: 0.99925
+2025-11-12 10:41:55,240 - __main__ - INFO -   Max: 0.99999
+2025-11-12 10:41:55,240 - __main__ - INFO -   Median: 0.99977
+2025-11-12 10:41:55,240 - __main__ - INFO -   Results:       0.99977 ± 0.0002
+2025-11-12 10:41:55,243 - __main__ - INFO - Saved CCA results to results/cca/car_racing/cca_results.npy
+2025-11-12 10:41:55,243 - __main__ - INFO - Analysis complete. All logs saved to file.

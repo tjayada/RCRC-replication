@@ -56,7 +56,7 @@ cover/
 *.pot
 
 # Django stuff:
-*.log
+#*.log used for logging model training and evaluation
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -210,7 +210,10 @@ __marimo__/
 saved_models/
 
 # data files
-results/
+#results/
 
 # VizDoom
 _vizdoom.ini
+
+.DS_Store
+*.pth

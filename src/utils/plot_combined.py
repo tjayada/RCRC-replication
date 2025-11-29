@@ -23,9 +23,28 @@ MODEL_CONFIGS = {
 EXPECTED_MODELS = ["densemodel", "visualmodel", "rcrc"]
 
 
-def load_training_stats(csv_path: str):
+def compute_moving_average(scores: list, window_size: int = 10) -> list:
     """
-    Load training statistics from a CSV file.
+    Compute moving average of scores with given window size.
+    Returns the moving average values, starting at index window_size - 1.
+    """
+    if len(scores) < window_size:
+        raise ValueError(
+            f"Not enough data points for moving average: {len(scores)} < {window_size}"
+        )
+    
+    moving_avg = []
+    for i in range(window_size - 1, len(scores)):
+        window_scores = scores[i - window_size + 1 : i + 1]
+        avg = sum(window_scores) / window_size
+        moving_avg.append(avg)
+    
+    return moving_avg
+
+
+def load_training_stats(csv_path: str, apply_moving_average: bool = True, window_size: int = 10):
+    """
+    Load training statistics from a CSV file and optionally apply moving average.
     """
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"Training stats file not found: {csv_path}")
@@ -46,8 +65,15 @@ def load_training_stats(csv_path: str):
     # logger.info(
     #    f"Score range: [{min(best_avg_scores):.3f}, {max(best_avg_scores):.3f}]"
     # )
-
-    return generations, best_avg_scores
+    # Apply moving average if requested
+    
+    if apply_moving_average:
+        moving_avg_scores = compute_moving_average(best_avg_scores, window_size)
+        # Start generations at window_size (e.g., 10)
+        generations = generations[window_size - 1:]
+        return generations, moving_avg_scores
+    else:
+        return generations, best_avg_scores
 
 
 def find_model_directories(results_dir: str, env_name: str):
@@ -147,12 +173,18 @@ def main():
         # Format environment title
         env_title = format_env_title(args.env)
 
+        # Set y-axis limits based on environment
+        ylim = None  # Auto-scale by default
+        if args.env == "vizdoom":
+            ylim = (0, 1000)
+
         # Create combined plot
         # logger.info(f"Creating combined plot: {output_path}")
         plot_combined_training(
             model_data=model_data,
             env_title=env_title,
             output_path=str(output_path),
+            ylim=ylim,
         )
 
         logger.info(f"Combined plot saved successfully to {output_path}")

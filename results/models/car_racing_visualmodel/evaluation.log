@@ -1,0 +1,120 @@
+2025-11-17 10:48:45,128 - src.utils.logging - INFO - Logging initialized. Log file: results/models/car_racing_visualmodel/evaluation.log
+2025-11-17 10:48:45,128 - __main__ - INFO - Starting evaluation on car_racing environment
+2025-11-17 10:48:45,128 - __main__ - INFO - Model type: VisualModel
+2025-11-17 10:48:45,128 - __main__ - INFO - Render mode: rgb_array, Episodes: 100
+2025-11-17 10:48:45,128 - __main__ - INFO - Using random seed: 42 for reproducibility
+2025-11-17 10:48:45,133 - __main__ - INFO - Loading checkpoint from results/models/car_racing_visualmodel/best_overall.pth
+2025-11-17 10:48:45,140 - __main__ - INFO - Loaded checkpoint: Generation 392, Avg Reward: 902.508
+2025-11-17 10:48:45,211 - __main__ - INFO - Model loaded successfully (type: VisualModel). Readout weights shape: torch.Size([1536])
+2025-11-17 10:48:45,211 - __main__ - INFO - Running 100 episode(s)...
+2025-11-17 10:48:53,453 - __main__ - INFO - Episode 1/100: Reward = 900.800
+2025-11-17 10:49:01,797 - __main__ - INFO - Episode 2/100: Reward = 404.950
+2025-11-17 10:49:10,516 - __main__ - INFO - Episode 3/100: Reward = 656.447
+2025-11-17 10:49:18,876 - __main__ - INFO - Episode 4/100: Reward = 756.688
+2025-11-17 10:49:26,110 - __main__ - INFO - Episode 5/100: Reward = 491.839
+2025-11-17 10:49:34,434 - __main__ - INFO - Episode 6/100: Reward = 889.761
+2025-11-17 10:49:42,615 - __main__ - INFO - Episode 7/100: Reward = 852.555
+2025-11-17 10:49:50,939 - __main__ - INFO - Episode 8/100: Reward = 184.404
+2025-11-17 10:49:58,034 - __main__ - INFO - Episode 9/100: Reward = 914.300
+2025-11-17 10:50:06,492 - __main__ - INFO - Episode 10/100: Reward = 883.165
+2025-11-17 10:50:15,087 - __main__ - INFO - Episode 11/100: Reward = 690.000
+2025-11-17 10:50:23,407 - __main__ - INFO - Episode 12/100: Reward = 889.286
+2025-11-17 10:50:30,760 - __main__ - INFO - Episode 13/100: Reward = 913.600
+2025-11-17 10:50:39,316 - __main__ - INFO - Episode 14/100: Reward = 883.923
+2025-11-17 10:50:48,052 - __main__ - INFO - Episode 15/100: Reward = 622.741
+2025-11-17 10:50:56,401 - __main__ - INFO - Episode 16/100: Reward = 889.655
+2025-11-17 10:51:04,731 - __main__ - INFO - Episode 17/100: Reward = 625.086
+2025-11-17 10:51:12,972 - __main__ - INFO - Episode 18/100: Reward = 684.983
+2025-11-17 10:51:21,376 - __main__ - INFO - Episode 19/100: Reward = 326.230
+2025-11-17 10:51:29,919 - __main__ - INFO - Episode 20/100: Reward = 858.065
+2025-11-17 10:51:38,279 - __main__ - INFO - Episode 21/100: Reward = 889.051
+2025-11-17 10:51:44,773 - __main__ - INFO - Episode 22/100: Reward = 921.000
+2025-11-17 10:51:51,731 - __main__ - INFO - Episode 23/100: Reward = 917.900
+2025-11-17 10:51:58,854 - __main__ - INFO - Episode 24/100: Reward = 913.800
+2025-11-17 10:52:06,037 - __main__ - INFO - Episode 25/100: Reward = 913.900
+2025-11-17 10:52:14,526 - __main__ - INFO - Episode 26/100: Reward = 887.179
+2025-11-17 10:52:23,118 - __main__ - INFO - Episode 27/100: Reward = 592.308
+2025-11-17 10:52:31,456 - __main__ - INFO - Episode 28/100: Reward = 681.145
+2025-11-17 10:52:37,466 - __main__ - INFO - Episode 29/100: Reward = 926.700
+2025-11-17 10:52:46,056 - __main__ - INFO - Episode 30/100: Reward = 688.274
+2025-11-17 10:52:54,520 - __main__ - INFO - Episode 31/100: Reward = 856.989
+2025-11-17 10:53:02,752 - __main__ - INFO - Episode 32/100: Reward = 885.019
+2025-11-17 10:53:09,998 - __main__ - INFO - Episode 33/100: Reward = 913.000
+2025-11-17 10:53:18,403 - __main__ - INFO - Episode 34/100: Reward = 702.013
+2025-11-17 10:53:27,035 - __main__ - INFO - Episode 35/100: Reward = 751.590
+2025-11-17 10:53:35,597 - __main__ - INFO - Episode 36/100: Reward = 791.228
+2025-11-17 10:53:44,238 - __main__ - INFO - Episode 37/100: Reward = 449.689
+2025-11-17 10:53:52,661 - __main__ - INFO - Episode 38/100: Reward = 308.935
+2025-11-17 10:54:01,322 - __main__ - INFO - Episode 39/100: Reward = 690.036
+2025-11-17 10:54:09,717 - __main__ - INFO - Episode 40/100: Reward = 871.119
+2025-11-17 10:54:16,237 - __main__ - INFO - Episode 41/100: Reward = 922.300
+2025-11-17 10:54:24,667 - __main__ - INFO - Episode 42/100: Reward = 874.545
+2025-11-17 10:54:33,119 - __main__ - INFO - Episode 43/100: Reward = 893.127
+2025-11-17 10:54:39,774 - __main__ - INFO - Episode 44/100: Reward = 921.200
+2025-11-17 10:54:48,269 - __main__ - INFO - Episode 45/100: Reward = 889.130
+2025-11-17 10:54:55,670 - __main__ - INFO - Episode 46/100: Reward = 912.300
+2025-11-17 10:55:04,108 - __main__ - INFO - Episode 47/100: Reward = 580.297
+2025-11-17 10:55:12,814 - __main__ - INFO - Episode 48/100: Reward = 784.106
+2025-11-17 10:55:21,387 - __main__ - INFO - Episode 49/100: Reward = 805.405
+2025-11-17 10:55:29,013 - __main__ - INFO - Episode 50/100: Reward = 912.800
+2025-11-17 10:55:37,638 - __main__ - INFO - Episode 51/100: Reward = 893.080
+2025-11-17 10:55:46,080 - __main__ - INFO - Episode 52/100: Reward = 902.700
+2025-11-17 10:55:54,623 - __main__ - INFO - Episode 53/100: Reward = 888.722
+2025-11-17 10:56:03,293 - __main__ - INFO - Episode 54/100: Reward = 866.555
+2025-11-17 10:56:11,867 - __main__ - INFO - Episode 55/100: Reward = 730.986
+2025-11-17 10:56:20,505 - __main__ - INFO - Episode 56/100: Reward = 883.871
+2025-11-17 10:56:28,129 - __main__ - INFO - Episode 57/100: Reward = 911.800
+2025-11-17 10:56:34,956 - __main__ - INFO - Episode 58/100: Reward = 919.900
+2025-11-17 10:56:43,499 - __main__ - INFO - Episode 59/100: Reward = 862.963
+2025-11-17 10:56:52,264 - __main__ - INFO - Episode 60/100: Reward = 639.274
+2025-11-17 10:57:00,875 - __main__ - INFO - Episode 61/100: Reward = 778.136
+2025-11-17 10:57:09,466 - __main__ - INFO - Episode 62/100: Reward = 896.403
+2025-11-17 10:57:18,163 - __main__ - INFO - Episode 63/100: Reward = 842.953
+2025-11-17 10:57:26,719 - __main__ - INFO - Episode 64/100: Reward = 871.429
+2025-11-17 10:57:35,397 - __main__ - INFO - Episode 65/100: Reward = 887.705
+2025-11-17 10:57:44,193 - __main__ - INFO - Episode 66/100: Reward = 612.610
+2025-11-17 10:57:51,311 - __main__ - INFO - Episode 67/100: Reward = 917.500
+2025-11-17 10:57:59,901 - __main__ - INFO - Episode 68/100: Reward = 880.328
+2025-11-17 10:58:08,368 - __main__ - INFO - Episode 69/100: Reward = 896.416
+2025-11-17 10:58:17,252 - __main__ - INFO - Episode 70/100: Reward = 313.793
+2025-11-17 10:58:24,100 - __main__ - INFO - Episode 71/100: Reward = 917.500
+2025-11-17 10:58:32,794 - __main__ - INFO - Episode 72/100: Reward = 606.070
+2025-11-17 10:58:41,382 - __main__ - INFO - Episode 73/100: Reward = 892.958
+2025-11-17 10:58:49,519 - __main__ - INFO - Episode 74/100: Reward = 244.948
+2025-11-17 10:58:56,996 - __main__ - INFO - Episode 75/100: Reward = 911.000
+2025-11-17 10:59:05,034 - __main__ - INFO - Episode 76/100: Reward = 690.514
+2025-11-17 10:59:13,555 - __main__ - INFO - Episode 77/100: Reward = 549.832
+2025-11-17 10:59:22,130 - __main__ - INFO - Episode 78/100: Reward = 703.987
+2025-11-17 10:59:30,692 - __main__ - INFO - Episode 79/100: Reward = 874.074
+2025-11-17 10:59:38,329 - __main__ - INFO - Episode 80/100: Reward = 910.600
+2025-11-17 10:59:47,004 - __main__ - INFO - Episode 81/100: Reward = 324.149
+2025-11-17 10:59:55,748 - __main__ - INFO - Episode 82/100: Reward = 434.161
+2025-11-17 11:00:04,113 - __main__ - INFO - Episode 83/100: Reward = 751.562
+2025-11-17 11:00:12,982 - __main__ - INFO - Episode 84/100: Reward = 684.153
+2025-11-17 11:00:21,672 - __main__ - INFO - Episode 85/100: Reward = 872.603
+2025-11-17 11:00:28,826 - __main__ - INFO - Episode 86/100: Reward = 913.500
+2025-11-17 11:00:37,078 - __main__ - INFO - Episode 87/100: Reward = 888.722
+2025-11-17 11:00:45,493 - __main__ - INFO - Episode 88/100: Reward = 892.806
+2025-11-17 11:00:54,165 - __main__ - INFO - Episode 89/100: Reward = 442.553
+2025-11-17 11:01:02,488 - __main__ - INFO - Episode 90/100: Reward = 178.571
+2025-11-17 11:01:11,049 - __main__ - INFO - Episode 91/100: Reward = 742.949
+2025-11-17 11:01:19,528 - __main__ - INFO - Episode 92/100: Reward = 787.043
+2025-11-17 11:01:26,998 - __main__ - INFO - Episode 93/100: Reward = 912.300
+2025-11-17 11:01:35,489 - __main__ - INFO - Episode 94/100: Reward = 671.242
+2025-11-17 11:01:44,258 - __main__ - INFO - Episode 95/100: Reward = 770.871
+2025-11-17 11:01:51,455 - __main__ - INFO - Episode 96/100: Reward = 914.300
+2025-11-17 11:01:58,251 - __main__ - INFO - Episode 97/100: Reward = 919.700
+2025-11-17 11:02:06,747 - __main__ - INFO - Episode 98/100: Reward = 867.213
+2025-11-17 11:02:15,209 - __main__ - INFO - Episode 99/100: Reward = 850.877
+2025-11-17 11:02:23,650 - __main__ - INFO - Episode 100/100: Reward = 889.170
+2025-11-17 11:02:23,650 - __main__ - INFO - ==================================================
+2025-11-17 11:02:23,650 - __main__ - INFO - Evaluation Results:
+2025-11-17 11:02:23,650 - __main__ - INFO -   Episodes: 100
+2025-11-17 11:02:23,650 - __main__ - INFO -   Mean Reward: 767.716
+2025-11-17 11:02:23,650 - __main__ - INFO -   Std Reward: 188.310
+2025-11-17 11:02:23,650 - __main__ - INFO -   Min Reward: 178.571
+2025-11-17 11:02:23,650 - __main__ - INFO -   Max Reward: 926.700
+2025-11-17 11:02:23,650 - __main__ - INFO -   Median Reward: 869.166
+2025-11-17 11:02:23,650 - __main__ - INFO - ==================================================
+2025-11-17 11:02:23,650 - __main__ - INFO - Final Result: 768 ± 188
+2025-11-17 11:02:23,650 - __main__ - INFO - ==================================================

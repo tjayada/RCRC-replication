@@ -28,6 +28,7 @@ def plot_combined_training(
     model_data: List[Tuple[List[int], List[float], str, str, Optional[str]]],
     env_title: str,
     output_path: str,
+    ylim: Optional[Tuple[float, float]] = None,
 ):
     """
     Plot training progress for multiple models on a single plot.
@@ -63,6 +64,11 @@ def plot_combined_training(
         plt.title(f"{env_title}: Average Cumulative Score vs. Generations")
         plt.legend(loc="best")
         plt.grid(True, alpha=0.3)
+        
+        # Set y-axis limits if provided
+        if ylim is not None:
+            plt.ylim(ylim)
+        
         plt.savefig(output_path, dpi=150, bbox_inches="tight")
         plt.close()
     except ImportError as e:
