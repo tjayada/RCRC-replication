@@ -29,7 +29,7 @@ def create_model(model_type: str, seed: int, do_adjust: bool = True):
     if model_type_upper == "RCRC":
         return ConvolutionalReservoir(do_adjust=do_adjust, seed=seed)
     elif model_type_upper in ("VISUALMODEL", "VISUAL_MODEL"):
-        return VisualModel(do_adjust=do_adjust, seed=seed)
+        return VisualModel(seed=seed)
     elif model_type_upper in ("DENSEMODEL", "DENSE_MODEL"):
         return DenseModel(seed=seed)
     else:

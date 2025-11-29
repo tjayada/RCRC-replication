@@ -9,4 +9,4 @@ uv run python -m src.training.train --model VisualModel --env car_racing --pool-
 
 echo "================================================"
 
-uv run python -m src.training.train --model VisualModel --env vizdoom --pool-size 16 --save-dir results/models/vizdoom_visualmodel
+uv run python -m src.training.train --model VisualModel --env vizdoom --pool-size 8 --save-dir results/models/vizdoom_visualmodel
